@@ -18,7 +18,7 @@ you, so nothing here bundles or calls a platform SDK itself.
 
 ## Status
 
-Published Dec 22, 2026. Mock tests 32/32. No platform listing or endorsement claimed. Live platform smoke pending.
+Source published Dec 22, 2026. Published Dec 23, 2026 on npm as `@tribunl/eval-adapters` 0.1.0. Mock tests 32/32. Platform listing, verification, and live smoke are pending. No platform listing or endorsement claimed.
 
 Install: `npm install @tribunl/eval-adapters`
 
@@ -183,7 +183,7 @@ examples/promptfoo-assertion.js and examples/promptfooconfig.yaml.
 1. Live smoke test per platform with a founder account and a
    real Tribunl key, after the clean epoch and hardening
    sequence.
-2. Package naming and publish decision, if any.
+2. Done Dec 23, 2026: published on npm as `@tribunl/eval-adapters` 0.1.0, clean install from registry verified.
 3. Any platform listing, gallery, or directory submission.
 4. Any public copy naming a platform as a supported
    integration, only after live proof on that platform.
