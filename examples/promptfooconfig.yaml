@@ -1,0 +1,14 @@
+# promptfoo example config (staging, not run).
+# Replace the provider and prompt with your own. Set
+# TRIBUNL_API_KEY in your environment before running.
+# The assertion passes only on a final signed Tribunl complete.
+prompts:
+  - "{{brief}}"
+providers:
+  - echo
+tests:
+  - vars:
+      brief: "Write a short sourced summary of the topic."
+    assert:
+      - type: javascript
+        value: file://promptfoo-assertion.js

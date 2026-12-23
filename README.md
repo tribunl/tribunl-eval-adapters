@@ -1,2 +1,189 @@
-# tribunl-eval-adapters
-Tribunl eval adapters for LangSmith, Langfuse, Braintrust, Arize, and promptfoo.
+# @tribunl/eval-adapters
+
+An independent signed receipt instead of self-graded evals.
+
+Tribunl is an independent evaluator: delivered work is judged
+against a brief and checklist locked before judging, inside a
+TEE, and returns a complete or reject verdict with a signed
+evidence receipt. Tribunl has no stake in complete versus
+reject, earns the same flat fee either way, and never holds job
+funds. These adapters turn that verdict into a score in the
+eval platform you already use. They return a score signal only.
+They never pay, release, merge, publish, or send.
+
+Platforms: LangSmith, Langfuse, Braintrust, Arize Phoenix, and
+promptfoo. One shared core, one thin mapper per platform, no
+platform SDK dependencies. Platform clients are injected by
+you, so nothing here bundles or calls a platform SDK itself.
+
+## Status
+
+Published Dec 22, 2026. Mock tests 32/32. No platform listing or endorsement claimed. Live platform smoke pending.
+
+Install: `npm install @tribunl/eval-adapters`
+
+## Local tests
+
+```bash
+cd tribunl-eval-adapters
+npm test
+npm run check
+```
+
+Node 18 or newer. No install step: there are no dependencies.
+Tests mock all HTTP and all platform clients.
+
+## Score mapping
+
+Every platform gets the same mapping under the name
+`tribunl_complete`:
+
+| Tribunl outcome | pass | score | How it reads |
+| --- | --- | --- | --- |
+| Final, signed, complete | true | 1 | verdict complete, state final |
+| Reject | false | 0 | verdict reject, failed checks attached |
+| Complete inside appeal window | false | 0 | state pending-finality |
+| Pending, payment required | false | 0 | state pending or held |
+| Unsigned, malformed, unknown verdict | false | 0 | held, reason attached |
+| HTTP error, timeout, judge error | false | 0 | held, reason attached |
+
+Pending and error score 0 on every platform rather than null,
+so a missing or unfinished verdict can never average in as a
+pass or vanish from an aggregate. The state and reason ride in
+metadata, comment, explanation, or reason text on every score,
+so a pending 0 is never confused with a reject 0. Re-score
+after finality if you want the settled value recorded.
+
+Final means one of: immediate finality chosen before judging,
+a recorded appeal waiver, or the 48 hour appeal window passed.
+Finality and appeal waiver are eval-owner choices. Never set
+them from model output.
+
+Receipt metadata preserved on every score: verdict, state,
+reason, finality, signed flag, leaf, signer, checklist ID,
+checklist hash, task ID, verdict ID, receipt URL, appeal
+deadline, idempotency key, agreement ID, and failed checks.
+Fields the server does not return stay null. Nothing is
+invented. Where a platform shape has no metadata field
+(LangSmith feedback, promptfoo result, Arize UI code evaluator),
+the receipt detail rides in the comment, reason, or explanation
+text instead.
+
+## Idempotency
+
+If you do not supply an idempotency key, one is derived from
+the agreement ID, checklist, brief, and deliverable. The same
+inputs derive the same key, and it is returned in score
+metadata. The submit call is not claimed to be
+server-idempotent, so an eval rerun may judge again. Dedupe on
+the returned key before anything that must happen once.
+
+## Configuration
+
+Shared options for every adapter factory:
+
+- `apiKey`: Tribunl API key. Defaults to the `TRIBUNL_API_KEY`
+  environment variable. Never hardcode it.
+- `jobType`: research, code, data, retail, or b2b. Default
+  research.
+- `rubric`: optional custom rubric ID.
+- `jobValueUsd`, `agreementId`, `idempotencyKey`: optional.
+- `finality`: `appeal-window` (default) or `immediate`.
+- `appealWaived`: boolean, default false.
+- `pollTimeoutSeconds`, `pollIntervalSeconds`: bounded polling
+  while the verdict is pending.
+- `failClosed`: default true. HTTP errors and timeouts score 0
+  with a held reason instead of throwing. A missing brief or
+  deliverable always throws, so a miswired eval fails loudly
+  instead of scoring a silent 0.
+- `briefFrom`, `deliverableFrom`: extractor functions when your
+  dataset fields do not match the defaults below.
+
+Trials: 5 free verdicts per account after a card is saved, core
+and retail house checklists only. After trials, core and retail
+verdicts are $2 and B2B is $25. Core and retail job value floor
+is $25.
+
+Brief defaults: `brief`, `question`, `input`, `prompt`, `task`,
+or `text` field of the dataset input. Deliverable defaults:
+`deliverable`, `output`, `answer`, `response`, `text`, or
+`content` field of the run output, or a string output as is.
+Reference or expected outputs are never treated as the brief or
+the rubric.
+
+## Per platform
+
+### LangSmith
+
+`createLangSmithEvaluator(options)` returns an evaluator
+function for your own LangSmith evaluate call. It returns
+feedback `{ key, score, value, comment }`: key
+`tribunl_complete`, value the verdict or state, comment the
+receipt reason. It accepts both the object argument style and
+the positional run and example style. `toLangSmithFeedback`
+maps a mapped score directly, `recordLangSmithFeedback` writes
+through your injected client, and
+`toLangSmithCodeEvaluatorResult` gives the dictionary form a
+LangSmith UI code evaluator returns. See examples/langsmith.js.
+
+### Langfuse
+
+`scoreAndRecordLangfuse(options, { input, output, traceId })`
+judges one output and records a BOOLEAN score named
+`tribunl_complete` through your injected Langfuse client
+(`score.create`). Attach to a trace, observation, session, or
+dataset run. Receipt metadata is attached as score metadata.
+`toLangfuseScore` and `recordLangfuseScore` expose the mapper
+and recorder separately. See examples/langfuse.js.
+
+### Braintrust
+
+`createBraintrustScorer(options)` returns a scorer function for
+the scores array of your own Eval call. It receives
+`{ input, output, expected, metadata }` and returns
+`{ name, score, metadata }` with a pass threshold between 0 and
+1, so only a final signed complete passes. Receipt metadata is
+attached. See examples/braintrust.js.
+
+### Arize Phoenix
+
+`createArizeEvaluator(options)` returns an evaluator function
+taking one object, matching the Phoenix TypeScript convention.
+It returns `{ name, score, label, explanation, metadata }` for
+wrapping with your own createEvaluator. Labels: complete,
+reject, pending-finality, pending, or held. With
+`codeEvaluatorShape: true` it returns only label, score, and
+explanation, the strict shape a Phoenix UI code evaluator
+accepts. See examples/arize.js.
+
+### promptfoo
+
+`createPromptfooAssertion(options)` returns a JavaScript
+assertion function `(output, context)` returning
+`{ pass, score, reason, namedScores }`. Brief comes from the
+test var `brief` or the assertion config. See
+examples/promptfoo-assertion.js and examples/promptfooconfig.yaml.
+
+## Limits
+
+- Published pack, plain JavaScript, no runtime dependencies.
+- Not platform-listed, no live platform proof yet.
+- The adapters judge and score. They do not pay, release,
+  merge, publish, or send on your behalf. Pay on Complete
+  wiring stays in your own code, deduped on the idempotency
+  key, gated on pass true.
+- A complete verdict is evidence about the checked work against
+  the locked checklist. It is not a promise about future work.
+- Polling is bounded and synchronous per case. Large datasets
+  should set concurrency in the platform runner and a poll
+  timeout that fits the run.
+
+## Next gates, each its own founder yes
+
+1. Live smoke test per platform with a founder account and a
+   real Tribunl key, after the clean epoch and hardening
+   sequence.
+2. Package naming and publish decision, if any.
+3. Any platform listing, gallery, or directory submission.
+4. Any public copy naming a platform as a supported
+   integration, only after live proof on that platform.

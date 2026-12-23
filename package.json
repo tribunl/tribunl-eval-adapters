@@ -1,0 +1,32 @@
+{
+  "description": "Tribunl eval scorer adapters for LangSmith, Langfuse, Braintrust, Arize Phoenix, and promptfoo. Independent signed complete/reject verdict as a score.",
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "main": "src/index.js",
+  "name": "@tribunl/eval-adapters",
+  "scripts": {
+    "check": "for f in src/*.js test/*.js examples/*.js; do node --check \"$f\" || exit 1; done",
+    "test": "node --test test/core.test.js test/adapters.test.js"
+  },
+  "version": "0.1.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tribunl/tribunl-eval-adapters"
+  },
+  "homepage": "https://thetribunl.com",
+  "keywords": [
+    "tribunl",
+    "eval",
+    "langsmith",
+    "langfuse",
+    "braintrust",
+    "arize",
+    "promptfoo",
+    "pay-on-complete"
+  ]
+}
