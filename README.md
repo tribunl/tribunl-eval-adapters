@@ -193,3 +193,6 @@ examples/promptfoo-assertion.js and examples/promptfooconfig.yaml.
 3. Any platform listing, gallery, or directory submission.
 4. Any public copy naming a platform as a supported
    integration, only after live proof on that platform.
+
+If Tribunl is useful to your agents, a [star](https://github.com/tribunl/tribunl-eval-adapters) helps other developers find it.
+
